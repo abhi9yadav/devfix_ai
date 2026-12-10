@@ -1,0 +1,41 @@
+# Secrets & Credentials (never bake into Docker images)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*serviceAccountKey*.json
+*service-account*.json
+
+# Git & CI
+.git/
+.github/
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+.coverage
+htmlcov/
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+.vercel/
+*.tsbuildinfo
+
+# Logs & OS junk
+logs/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

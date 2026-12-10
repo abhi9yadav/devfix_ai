@@ -18,12 +18,13 @@ This guide covers deploying **DevFix AI** across **Render** (FastAPI backend), *
 Configured in [render.yaml](../render.yaml):
 
 - **Service Type**: Web Service
-- **Root Directory**: `backend`
-- **Runtime**: Python `3.12.7`
-- **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Environment / Runtime**: Docker
+- **Root Directory**: *(leave empty / repository root)*
+- **Dockerfile Path**: `./backend/Dockerfile`
+- **Docker Build Context Directory**: `.`
 - **Health Check Path**: `/health`
 - **Readiness Endpoint**: `/ready`
+- **Port Binding**: Dynamically binds `0.0.0.0:${PORT:-8000}` via container `CMD`
 
 ### Required Render Environment Variables
 Set all sensitive variables directly in the Render Dashboard (`sync: false` in `render.yaml`):
