@@ -1,0 +1,71 @@
+services:
+  - type: web
+    name: devfix-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: devfix_ai
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_SLUG
+        value: devfixai
+      - key: GITHUB_APP_PRIVATE_KEY
+        sync: false
+      - key: GITHUB_SETUP_URL
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: GROQ_DEFAULT_MODEL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: OPENROUTER_DEFAULT_MODEL
+        sync: false
+      - key: LLM_ROUTING_MODE
+        value: auto
+      - key: LLM_PRIMARY_PROVIDER
+        value: groq
+      - key: LLM_AUTO_FALLBACK
+        value: "true"
+      - key: LLM_FALLBACK_STRATEGY
+        value: same_provider_first
+      - key: LLM_FREE_ONLY
+        value: "true"
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: OAUTH_STATE_SECRET
+        sync: false
+      - key: LLM_ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: LLM_ENCRYPTION_KEY_VERSION
+        value: v1
+      - key: LLM_ALLOWED_CUSTOM_HOSTS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
