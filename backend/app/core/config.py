@@ -188,7 +188,12 @@ class Settings(BaseSettings):
 
     @property
     def resolved_cors_origins(self) -> list[str]:
-        origins = {self.frontend_url.rstrip("/")}
+        def _clean_origin(val: str) -> str:
+            return val.strip().strip('"').strip("'").rstrip("/")
+
+        origins: set[str] = set()
+        if primary := _clean_origin(self.frontend_url):
+            origins.add(primary)
         if self.environment == "development":
             origins.update(
                 {
@@ -200,7 +205,7 @@ class Settings(BaseSettings):
             )
         if self.cors_origins:
             for item in self.cors_origins.split(","):
-                cleaned = item.strip().rstrip("/")
+                cleaned = _clean_origin(item)
                 if cleaned:
                     origins.add(cleaned)
         return sorted(origins)

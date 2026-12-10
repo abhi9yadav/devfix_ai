@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { API_BASE_URL, getAuthToken } from "@/services/apiClient";
+import { API_BASE_URL, getAuthToken, isMisconfiguredProductionApi } from "@/services/apiClient";
 import { agentService } from "@/services/agentService";
 import { useUIStore } from "@/stores/uiStore";
 import type { AgentSession, ToolCallLog } from "@/types/api";
@@ -67,6 +67,7 @@ export function useAgentStream(sessionId?: string | null) {
     let attempts = 0;
 
     const connect = async (forceRefresh = false) => {
+      if (isMisconfiguredProductionApi()) return;
       const token = await getAuthToken(forceRefresh);
       if (!token || closed) return;
 
