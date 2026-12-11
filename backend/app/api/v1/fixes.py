@@ -8,7 +8,8 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field
 
 from app.agents.graph import execute_fix_workflow
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, is_demo_user
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.tasks import spawn_background_task
 from app.schemas.agent import (
@@ -20,6 +21,7 @@ from app.schemas.agent import (
 )
 from app.schemas.user import ApiResponse, serialize_doc, utcnow
 from app.services.audit import log_audit_event
+from app.services.demo_service import demo_expiry_for_user, demo_service
 from app.services.github import GitHubAPIError
 from app.services.repo_access import fetch_repo_head_sha, get_owned_repository
 from app.tools.registry import ToolContext, tool_registry
@@ -63,6 +65,7 @@ async def generate_fix_for_issue(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found")
     issue = serialize_doc(issue_doc)  # type: ignore[assignment]
     repo = await get_owned_repository(issue["repository_id"], uid, db)  # type: ignore[index]
+    await demo_service.check_and_consume_agent_session_quota(current_user, db)
 
     try:
         base_sha = await fetch_repo_head_sha(repo, uid, db)
@@ -70,7 +73,9 @@ async def generate_fix_for_issue(
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
     now = utcnow()
-    session_doc = {
+    demo_exp = demo_expiry_for_user(current_user)
+    demo_flag = is_demo_user(current_user)
+    session_doc: dict[str, Any] = {
         "user_id": uid,
         "repository_id": repo["id"],
         "repository_name": repo["full_name"],
@@ -87,9 +92,12 @@ async def generate_fix_for_issue(
         "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         "fix_id": None,
         "pull_request_url": None,
+        "is_demo": demo_flag,
         "started_at": now,
         "completed_at": None,
     }
+    if demo_exp is not None:
+        session_doc["expires_at"] = demo_exp
     session_res = await db.agent_sessions.insert_one(session_doc)
     session_id = str(session_res.inserted_id)
 
@@ -236,6 +244,7 @@ async def revise_fix(
 ) -> ApiResponse[dict[str, str]]:
     uid = current_user["id"]
     fix = await _get_owned_fix(fix_id, uid, db)
+    await demo_service.check_and_consume_agent_session_quota(current_user, db)
     await db.fixes.update_one(
         {"_id": ObjectId(fix_id)}, {"$set": {"approval_status": "revision_requested"}}
     )
@@ -247,7 +256,9 @@ async def revise_fix(
     base_sha = await fetch_repo_head_sha(repo, uid, db)
 
     now = utcnow()
-    session_doc = {
+    demo_exp = demo_expiry_for_user(current_user)
+    demo_flag = is_demo_user(current_user)
+    session_doc: dict[str, Any] = {
         "user_id": uid,
         "repository_id": repo["id"],
         "repository_name": repo["full_name"],
@@ -264,9 +275,12 @@ async def revise_fix(
         "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         "fix_id": None,
         "pull_request_url": None,
+        "is_demo": demo_flag,
         "started_at": now,
         "completed_at": None,
     }
+    if demo_exp is not None:
+        session_doc["expires_at"] = demo_exp
     session_res = await db.agent_sessions.insert_one(session_doc)
     session_id = str(session_res.inserted_id)
 
@@ -294,6 +308,11 @@ async def create_pull_request_for_fix(
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[PullRequestOut]:
     uid = current_user["id"]
+    if is_demo_user(current_user) and not get_settings().demo_allow_real_github_writes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo sessions cannot execute real GitHub writes. Use /api/v1/demo/pull-requests to preview a simulated PR or create a permanent account.",
+        )
     fix = await _get_owned_fix(fix_id, uid, db)
 
     if fix.get("approval_status") != "approved":

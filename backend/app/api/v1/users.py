@@ -68,6 +68,7 @@ async def delete_me(
     await db.repositories.delete_many({"user_id": uid})
     await db.github_connections.delete_many({"user_id": uid})
     await db.github_oauth_states.delete_many({"user_id": uid})
+    await db.demo_sessions.delete_many({"user_id": uid})
     await db.user_llm_providers.delete_many({"user_id": uid})
     await db.llm_preferences.delete_many({"user_id": uid})
     await db.llm_usage.delete_many({"user_id": uid})

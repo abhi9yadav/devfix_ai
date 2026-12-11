@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import llm_routes
-from app.api.v1 import agents, dashboard, fixes, github, repositories, scans, system, users
+from app.api.v1 import agents, dashboard, demo, fixes, github, repositories, scans, system, users
 from app.core.config import get_settings
 from app.core.database import close_db, connect_db
 from app.core.firebase import init_firebase
@@ -71,6 +71,7 @@ def create_app() -> FastAPI:
     app.include_router(agents.router, prefix=settings.api_v1_prefix)
     app.include_router(fixes.router, prefix=settings.api_v1_prefix)
     app.include_router(dashboard.router, prefix=settings.api_v1_prefix)
+    app.include_router(demo.router, prefix=settings.api_v1_prefix)
     app.include_router(llm_routes.router, prefix=settings.api_v1_prefix)
 
     return app

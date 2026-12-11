@@ -33,6 +33,8 @@ import type {
 } from "@/types/api";
 import { AddEditProviderModal } from "@/components/providers/AddEditProviderModal";
 import { ManageModelsDrawer } from "@/components/providers/ManageModelsDrawer";
+import { useAuth } from "@/context/AuthContext";
+import { useUIStore } from "@/stores/uiStore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +66,8 @@ function CooldownCountdown({ until }: { until?: string | null }) {
 
 export function AIProvidersPage() {
   const queryClient = useQueryClient();
+  const { isDemoUser } = useAuth();
+  const openModal = useUIStore((s) => s.openModal);
   const [providerFilter, setProviderFilter] = useState<string>("");
   const [testMessages, setTestMessages] = useState<Record<string, string>>({});
   const [modalOpen, setModalOpen] = useState(false);
@@ -84,6 +88,7 @@ export function AIProvidersPage() {
   const customProvidersQuery = useQuery({
     queryKey: ["llm-custom-providers"],
     queryFn: llmService.listCustomProviders,
+    enabled: !isDemoUser,
   });
 
   const healthQuery = useQuery({
@@ -94,7 +99,7 @@ export function AIProvidersPage() {
 
   const modelsQuery = useQuery({
     queryKey: ["llm-models-all", providerFilter],
-    queryFn: () => llmService.getModels(providerFilter || undefined, undefined, true),
+    queryFn: () => llmService.getModels(providerFilter || undefined, undefined, !isDemoUser),
   });
 
   const usageQuery = useQuery({
@@ -260,6 +265,8 @@ export function AIProvidersPage() {
           </Button>
           <Button
             size="sm"
+            disabled={isDemoUser}
+            title={isDemoUser ? "Upgrade demo account to add personal BYOK providers" : "Add personal AI provider"}
             onClick={() => {
               setEditingProvider(null);
               setModalOpen(true);
@@ -270,6 +277,17 @@ export function AIProvidersPage() {
           </Button>
         </div>
       </div>
+
+      {isDemoUser && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+          <span className="text-status-warning">
+            <strong>Demo Mode:</strong> You can inspect built-in Groq & OpenRouter models and switch automatic/free-tier routing. Custom BYOK API endpoints and paid fallback require a permanent account.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => openModal({ type: "upgrade_demo" })}>
+            Create Permanent Account
+          </Button>
+        </div>
+      )}
 
       {/* External AI Processing Disclosure */}
       <div className="flex items-start gap-2.5 rounded-md border border-indigo-500/30 bg-indigo-500/10 p-3 text-xs text-ink-primary">
@@ -312,10 +330,12 @@ export function AIProvidersPage() {
               ] as Array<{ id: RoutingPolicy; title: string; desc: string }>
             ).map((pol) => {
               const active = prefs?.routing_policy === pol.id;
+              const disabledDemo = isDemoUser && pol.id !== "built_in_auto";
               return (
                 <button
                   key={pol.id}
                   type="button"
+                  disabled={disabledDemo}
                   onClick={() =>
                     updatePrefs.mutate({
                       routing_policy: pol.id,
@@ -330,6 +350,8 @@ export function AIProvidersPage() {
                     })
                   }
                   className={`rounded-md border p-3 text-left transition-colors ${
+                    disabledDemo ? "opacity-50 cursor-not-allowed " : ""
+                  }${
                     active
                       ? "border-primary bg-primary/10 text-ink-primary"
                       : "border-subtle bg-app text-ink-secondary hover:bg-hover"
@@ -406,6 +428,7 @@ export function AIProvidersPage() {
           <Button
             size="sm"
             variant="outline"
+            disabled={isDemoUser}
             onClick={() => {
               setEditingProvider(null);
               setModalOpen(true);

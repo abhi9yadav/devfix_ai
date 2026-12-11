@@ -85,10 +85,38 @@ class FakeCollection:
             await self.insert_one(d)
 
     async def update_one(self, query: dict[str, Any], update: dict[str, Any], upsert: bool = False) -> None:
+        def _set_nested(target: dict[str, Any], key: str, value: Any) -> None:
+            if "." not in key:
+                target[key] = copy.deepcopy(value)
+                return
+            parts = key.split(".")
+            cur = target
+            for part in parts[:-1]:
+                if not isinstance(cur.get(part), dict):
+                    cur[part] = {}
+                cur = cur[part]
+            cur[parts[-1]] = copy.deepcopy(value)
+
+        def _inc_nested(target: dict[str, Any], key: str, delta: int | float) -> None:
+            parts = key.split(".")
+            cur = target
+            for part in parts[:-1]:
+                if not isinstance(cur.get(part), dict):
+                    cur[part] = {}
+                cur = cur[part]
+            cur[parts[-1]] = (cur.get(parts[-1]) or 0) + delta
+
         for d in self.docs:
             if self._matches(d, query):
                 if "$set" in update:
-                    d.update(copy.deepcopy(update["$set"]))
+                    for k, v in update["$set"].items():
+                        _set_nested(d, k, v)
+                if "$inc" in update:
+                    for k, v in update["$inc"].items():
+                        _inc_nested(d, k, v)
+                if "$unset" in update:
+                    for k in update["$unset"]:
+                        d.pop(k, None)
                 if "$push" in update:
                     for k, v in update["$push"].items():
                         d.setdefault(k, []).append(copy.deepcopy(v))
@@ -96,9 +124,14 @@ class FakeCollection:
         if upsert:
             new_doc = copy.deepcopy(query)
             if "$setOnInsert" in update:
-                new_doc.update(copy.deepcopy(update["$setOnInsert"]))
+                for k, v in update["$setOnInsert"].items():
+                    _set_nested(new_doc, k, v)
             if "$set" in update:
-                new_doc.update(copy.deepcopy(update["$set"]))
+                for k, v in update["$set"].items():
+                    _set_nested(new_doc, k, v)
+            if "$inc" in update:
+                for k, v in update["$inc"].items():
+                    _inc_nested(new_doc, k, v)
             await self.insert_one(new_doc)
 
     async def delete_one(self, query: dict[str, Any]) -> None:
@@ -127,6 +160,11 @@ class FakeAsyncDatabase:
         self.llm_usage = FakeCollection()
         self.provider_health = FakeCollection()
         self.user_llm_providers = FakeCollection()
+        self.demo_sessions = FakeCollection()
+        self.demo_ip_usage = FakeCollection()
+
+    def __getitem__(self, name: str) -> FakeCollection:
+        return getattr(self, name)
 
     async def command(self, cmd: str) -> dict[str, int]:
         return {"ok": 1}
@@ -145,6 +183,8 @@ def test_user() -> dict[str, Any]:
         "name": "Test Engineer",
         "email": "engineer@devfix.ai",
         "avatar": "",
+        "user_type": "regular",
+        "is_admin": False,
         "preferences": {
             "llm_provider": "groq",
             "llm_model": "llama-3.3-70b-versatile",

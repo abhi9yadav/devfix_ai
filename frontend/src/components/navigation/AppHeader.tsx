@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -47,7 +48,7 @@ function useBreadcrumbs() {
 }
 
 export function AppHeader() {
-  const { theme, setTheme, user, firebaseUser } = useAuth();
+  const { theme, setTheme, user, firebaseUser, isDemoUser } = useAuth();
   const { repositoryId } = useParams<{ repositoryId?: string }>();
   const repoQuery = useRepository(repositoryId);
   const breadcrumbs = useBreadcrumbs();
@@ -57,6 +58,7 @@ export function AppHeader() {
   const setMobileOpen = useUIStore((s) => s.setMobileSidebarOpen);
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
   const openDrawer = useUIStore((s) => s.openDrawer);
+  const openModal = useUIStore((s) => s.openModal);
   const notifications = useUIStore((s) => s.notifications);
 
   const sessionsQuery = useQuery({
@@ -138,8 +140,20 @@ export function AppHeader() {
         </kbd>
       </button>
 
-      {/* Right: AI Model Selector + Running Agent + Notifications + Theme + Avatar */}
+      {/* Right: Demo Mode Pill + AI Model Selector + Running Agent + Notifications + Theme + Avatar */}
       <div className="flex items-center gap-2">
+        {isDemoUser && (
+          <button
+            type="button"
+            onClick={() => openModal({ type: "upgrade_demo" })}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-status-warning hover:bg-amber-500/20"
+            title="Exploring isolated Demo Workspace — click to create a permanent account"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>Demo Workspace</span>
+          </button>
+        )}
+
         {runningSession && (
           <Link
             to={`/app/agents/${runningSession.id}`}

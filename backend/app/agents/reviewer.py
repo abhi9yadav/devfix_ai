@@ -96,7 +96,12 @@ async def run_reviewer(
                     ],
                 }
         except AllModelsExhaustedError:
-            raise
+            if not state.get("is_demo_user"):
+                raise
+            state["source_mode"] = "recorded_demo_fallback"
+            review_results["summary"] = (
+                "Recorded Demo Walkthrough: Static checks and diff review completed (live AI skipped)."
+            )
         except LLMGatewayError:
             pass
 

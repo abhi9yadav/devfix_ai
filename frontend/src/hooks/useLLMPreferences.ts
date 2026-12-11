@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import { llmService } from "@/services/llmService";
 import type { LLMPreferences, ProviderName } from "@/types/api";
 
 export function useLLMPreferences() {
   const qc = useQueryClient();
+  const { isDemoUser } = useAuth();
 
   const prefsQuery = useQuery({
     queryKey: ["llm-preferences"],
@@ -13,13 +15,15 @@ export function useLLMPreferences() {
 
   const modelsQuery = useQuery({
     queryKey: ["llm-models", prefsQuery.data?.free_only],
-    queryFn: () => llmService.getModels(undefined, prefsQuery.data?.free_only ?? true, true),
+    queryFn: () =>
+      llmService.getModels(undefined, prefsQuery.data?.free_only ?? true, !isDemoUser),
     enabled: Boolean(prefsQuery.data),
   });
 
   const customProvidersQuery = useQuery({
     queryKey: ["llm-custom-providers"],
     queryFn: llmService.listCustomProviders,
+    enabled: !isDemoUser,
   });
 
   const usageQuery = useQuery({

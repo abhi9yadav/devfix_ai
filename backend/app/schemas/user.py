@@ -44,6 +44,9 @@ class UserPreferences(BaseModel):
     auto_validate: bool = True
 
 
+UserType = Literal["regular", "demo"]
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -52,6 +55,9 @@ class UserOut(BaseModel):
     name: str
     email: str
     avatar: str = ""
+    user_type: UserType = "regular"
+    is_admin: bool = False
+    demo_expires_at: datetime | str | None = None
     preferences: UserPreferences = Field(default_factory=UserPreferences)
     created_at: datetime | str
     updated_at: datetime | str

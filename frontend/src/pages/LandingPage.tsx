@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Cpu,
   GitBranch,
   GitPullRequest,
+  Loader2,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -77,8 +78,24 @@ const STAGES = [
 ];
 
 export function LandingPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, startDemoSession } = useAuth();
+  const navigate = useNavigate();
   const [stage, setStage] = useState(STAGES[0]);
+  const [startingDemo, setStartingDemo] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+
+  const handleTryDemo = async () => {
+    setDemoError(null);
+    setStartingDemo(true);
+    try {
+      await startDemoSession();
+      navigate("/app/dashboard");
+    } catch (err) {
+      setDemoError(err instanceof Error ? err.message : "Failed to start demo workspace");
+    } finally {
+      setStartingDemo(false);
+    }
+  };
 
   return (
     <div className="bg-app text-ink-primary">
@@ -97,18 +114,24 @@ export function LandingPage() {
             requests with an autonomous AI engineering agent.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button size="lg" onClick={handleTryDemo} disabled={startingDemo}>
+              {startingDemo ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              <span>Try Live Demo</span>
+            </Button>
             <Link to={firebaseUser ? "/app/dashboard" : "/login"}>
-              <Button size="lg">
+              <Button variant="outline" size="lg">
                 <span>Get Started</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link to={firebaseUser ? "/app/repositories" : "/login"}>
-              <Button variant="outline" size="lg">
-                <span>Explore Demo</span>
-              </Button>
-            </Link>
           </div>
+          {demoError && (
+            <p className="text-xs text-status-error">{demoError}</p>
+          )}
         </div>
 
         {/* Authentic IDE Workspace Preview */}

@@ -66,3 +66,15 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      - key: DEMO_MODE_ENABLED
+        value: "true"
+      - key: DEMO_SESSION_TTL_HOURS
+        value: "24"
+      - key: DEMO_MAX_AGENT_SESSIONS
+        value: "5"
+      - key: DEMO_MAX_LLM_CALLS
+        value: "25"
+      - key: DEMO_ALLOW_LIVE_AI
+        value: "true"
+      - key: DEMO_ALLOW_REAL_GITHUB_WRITES
+        value: "false"

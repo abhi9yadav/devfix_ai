@@ -175,6 +175,11 @@ export function AgentExecutionPage() {
       </div>
 
       {/* Telemetry Row */}
+      {session.source_mode === "recorded_demo_fallback" && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-status-warning">
+          <strong>Recorded Demo Walkthrough:</strong> Live AI providers were unavailable or the demo live AI budget was reached, so this session displays recorded demo findings/patches rather than live inference output. Validation checks still ran deterministically on disk.
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-4">
         <Card className="border-subtle bg-panel">
           <CardContent className="p-4">

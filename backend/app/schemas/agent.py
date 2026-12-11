@@ -131,6 +131,8 @@ class AgentSessionOut(BaseModel):
     )
     fix_id: str | None = None
     pull_request_url: str | None = None
+    source_mode: str | None = None
+    is_demo: bool = False
     started_at: datetime | str
     completed_at: datetime | str | None = None
 
@@ -163,6 +165,8 @@ class FixOut(BaseModel):
     pull_request_url: str | None = None
     pull_request_number: int | None = None
     branch_name: str | None = None
+    source_mode: str | None = None
+    is_demo: bool = False
     created_at: datetime | str
 
 
@@ -173,8 +177,13 @@ class PullRequestOut(BaseModel):
     fix_id: str
     branch_name: str
     pr_number: int
-    pr_url: str
+    pr_url: str = ""
     title: str
+    body: str = ""
+    commit_message: str = ""
+    changed_files: list[dict[str, Any]] = Field(default_factory=list)
+    validation_summary: str = ""
+    is_demo: bool = False
     status: str = "open"
     created_at: datetime | str
 

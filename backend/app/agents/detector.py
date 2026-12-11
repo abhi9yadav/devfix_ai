@@ -138,7 +138,15 @@ async def run_detector(
                     }
                     detected_issues.append(issue_obj)
                     await event_bus.publish(session_id, "issue_detected", {"issue": issue_obj})
-            except AllModelsExhaustedError:
+            except AllModelsExhaustedError as exc:
+                if state.get("is_demo_user") and ctx.repository.get("is_demo"):
+                    from app.services.demo_service import demo_service
+
+                    recorded = demo_service.get_recorded_findings_for_files(set(files_map.keys()))
+                    detected_issues.extend(recorded)
+                    state["source_mode"] = "recorded_demo_fallback"
+                    errors.append(f"Live AI skipped ({exc}); loaded recorded demo walkthrough findings.")
+                    break
                 # Preserve checkpoint with static findings & re-raise to pause session cleanly
                 state["detected_issues"] = detected_issues
                 state["token_usage"] = token_usage
@@ -146,6 +154,19 @@ async def run_detector(
                 raise
             except LLMGatewayError as exc:
                 errors.append(f"LLM detection batch {i // 6 + 1} failed: {exc}")
+                if state.get("is_demo_user") and ctx.repository.get("is_demo"):
+                    from app.services.demo_service import demo_service
+
+                    detected_issues.extend(demo_service.get_recorded_findings_for_files(set(files_map.keys())))
+                    state["source_mode"] = "recorded_demo_fallback"
+                    break
+
+    if state.get("is_demo_user") and ctx.repository.get("is_demo") and not has_configured_provider:
+        from app.services.demo_service import demo_service
+
+        detected_issues.extend(demo_service.get_recorded_findings_for_files(set(files_map.keys())))
+        state["source_mode"] = "recorded_demo_fallback"
+        errors.append("Live AI provider is not configured on this server; showing recorded demo walkthrough findings.")
 
     steps = append_step(
         state,

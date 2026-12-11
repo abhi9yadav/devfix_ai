@@ -103,5 +103,13 @@ async def init_indexes(db: AsyncIOMotorDatabase) -> None:
         await db.user_llm_providers.create_index(
             [("user_id", ASCENDING), ("enabled", ASCENDING), ("fallback_priority", ASCENDING)]
         )
+
+        # Demo sessions & automatic TTL cleanup of expired demo workspace records
+        await db.demo_sessions.create_index([("user_id", ASCENDING)], unique=True)
+        await db.demo_sessions.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
+        await db.demo_ip_usage.create_index([("ip_hash", ASCENDING)], unique=True)
+        await db.demo_ip_usage.create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
+        for coll_name in ("repositories", "scans", "issues", "agent_sessions", "fixes", "pull_requests"):
+            await db[coll_name].create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
     except Exception as exc:
         logger.warning("Index creation skipped or failed: %s", exc)

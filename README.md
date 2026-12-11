@@ -123,7 +123,16 @@ backend/.venv/Scripts/python.exe mcp-server/server.py
 - **Scans & Issues**: `POST /api/v1/repositories/{id}/scan`, `GET /api/v1/scans/{id}`, `GET /api/v1/repositories/{id}/issues`, `GET /api/v1/issues`, `PATCH /api/v1/issues/{id}`
 - **Agents & SSE**: `POST /api/v1/agents/sessions`, `GET /api/v1/agents/sessions`, `GET /api/v1/agents/sessions/{id}`, `GET /api/v1/agents/sessions/{id}/stream`, `POST /api/v1/agents/sessions/{id}/cancel`, `POST /api/v1/agents/sessions/{id}/resume`
 - **Fixes & PRs**: `POST /api/v1/issues/{id}/fix`, `GET /api/v1/fixes/{id}`, `POST /api/v1/fixes/{id}/validate`, `POST /api/v1/fixes/{id}/approve`, `POST /api/v1/fixes/{id}/reject`, `POST /api/v1/fixes/{id}/revise`, `POST /api/v1/fixes/{id}/pull-request`, `GET /api/v1/pull-requests`
+- **One-Click Demo Workspace**: `POST /api/v1/demo/initialize`, `GET /api/v1/demo/session`, `POST /api/v1/demo/reset`, `GET /api/v1/demo/repository`, `POST /api/v1/demo/example-fix`, `POST /api/v1/demo/pull-requests`
 - **LLM Gateway & BYOK**: `GET /api/v1/llm/presets`, `GET /api/v1/llm/providers`, `GET /api/v1/llm/models`, `POST /api/v1/llm/models/refresh`, `GET/PATCH /api/v1/llm/preferences`, `GET /api/v1/llm/health`, `GET /api/v1/llm/usage`, `GET /api/v1/llm/usage/summary`, `GET /api/v1/llm/fallback-history`, `GET/POST /api/v1/llm/custom-providers`, `GET/PATCH/DELETE /api/v1/llm/custom-providers/{id}`, `POST /api/v1/llm/custom-providers/{id}/test`, `GET/POST /api/v1/llm/custom-providers/{id}/models(/refresh)`, `POST /api/v1/llm/custom-providers/{id}/rotate-key`
+
+---
+
+## One-Click Demo Mode & Evaluators
+
+Recruiters and evaluators can click **Try Live Demo** on the landing page navbar, hero section, or `/login` without registering or providing API keys:
+- Uses Firebase Anonymous Authentication verified server-side (`user_type: "demo"`), automatically initializes an isolated copy of `demo-repository/` (`sample-buggy-app`), and enforces configurable MongoDB TTL expiration (`DEMO_SESSION_TTL_HOURS`) plus per-session and IP-level abuse budgets (`DEMO_MAX_AGENT_SESSIONS`, `DEMO_MAX_LLM_CALLS`).
+- Falls back cleanly to transparently labeled **Recorded Demo Walkthrough** findings/patches when live AI providers are unavailable or exhausted, supports simulated **Demo Pull Request** previews without touching real GitHub repositories, and upgrades seamlessly to a permanent Google/GitHub account while preserving demo history.
 
 ---
 

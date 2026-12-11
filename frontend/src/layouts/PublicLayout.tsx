@@ -1,11 +1,27 @@
-import React from "react";
-import { Link, Outlet } from "react-router-dom";
-import { Bot, ArrowRight } from "lucide-react";
+import React, { useState } from "react";
+import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Bot, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 
 export function PublicLayout() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, startDemoSession } = useAuth();
+  const navigate = useNavigate();
+  const [startingDemo, setStartingDemo] = useState(false);
+
+  const handleTryDemo = async () => {
+    setStartingDemo(true);
+    try {
+      await startDemoSession();
+      toast.success("Demo workspace initialized");
+      navigate("/app/dashboard");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to start demo session");
+    } finally {
+      setStartingDemo(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-app text-ink-primary">
@@ -43,6 +59,19 @@ export function PublicLayout() {
               </Link>
             ) : (
               <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleTryDemo}
+                  disabled={startingDemo}
+                >
+                  {startingDemo ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  )}
+                  <span>Try Live Demo</span>
+                </Button>
                 <Link to="/login">
                   <Button variant="ghost" size="sm">
                     Sign in

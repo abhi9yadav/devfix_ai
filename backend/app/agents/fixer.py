@@ -110,10 +110,34 @@ async def run_fixer(
                     explanation = str(
                         parsed.get("explanation", "Applied targeted fix for the detected issue.")
                     )
-        except AllModelsExhaustedError:
-            raise
+        except AllModelsExhaustedError as exc:
+            if state.get("is_demo_user") and ctx.repository.get("is_demo"):
+                from app.services.demo_service import demo_service
+
+                modified_code, explanation = demo_service.get_recorded_fix_for_issue(
+                    file_path, issue, original_code
+                )
+                state["source_mode"] = "recorded_demo_fallback"
+                errors.append(f"Live AI skipped ({exc}); using recorded demo walkthrough patch.")
+            else:
+                raise
         except LLMGatewayError as exc:
             errors.append(f"Fix generation error: {exc}")
+            if state.get("is_demo_user") and ctx.repository.get("is_demo"):
+                from app.services.demo_service import demo_service
+
+                modified_code, explanation = demo_service.get_recorded_fix_for_issue(
+                    file_path, issue, original_code
+                )
+                state["source_mode"] = "recorded_demo_fallback"
+    elif state.get("is_demo_user") and ctx.repository.get("is_demo"):
+        from app.services.demo_service import demo_service
+
+        modified_code, explanation = demo_service.get_recorded_fix_for_issue(
+            file_path, issue, original_code
+        )
+        state["source_mode"] = "recorded_demo_fallback"
+        errors.append("Live AI provider is not configured on this server; showing recorded demo walkthrough patch.")
 
     patch_res = await tool_registry.execute(
         "generate_patch",

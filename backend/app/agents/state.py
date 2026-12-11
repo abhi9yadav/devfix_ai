@@ -36,6 +36,8 @@ class DevFixGraphState(TypedDict, total=False):
     step_count: int
     checkpoint_node: str
     is_private_repo: bool
+    is_demo_user: bool
+    source_mode: str
     llm_preferences: dict[str, Any]
     model_executions: list[dict[str, Any]]
 

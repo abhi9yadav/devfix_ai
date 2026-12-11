@@ -6,6 +6,7 @@ export type ActiveModal =
   | { type: "start_scan"; repositoryId: string; repositoryName?: string }
   | { type: "disconnect_repo"; repositoryId: string; repositoryName: string }
   | { type: "shortcuts" }
+  | { type: "upgrade_demo" }
   | { type: "delete_account" }
   | null;
 
@@ -28,6 +29,7 @@ export interface NotificationItem {
 
 interface UIState {
   sidebarCollapsed: boolean;
+  demoBannerDismissed: boolean;
   mobileSidebarOpen: boolean;
   commandPaletteOpen: boolean;
   activeModal: ActiveModal;
@@ -35,6 +37,7 @@ interface UIState {
   notifications: NotificationItem[];
 
   setSidebarCollapsed: (collapsed: boolean) => void;
+  setDemoBannerDismissed: (dismissed: boolean) => void;
   toggleSidebar: () => void;
   setMobileSidebarOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
@@ -51,6 +54,7 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
       sidebarCollapsed: false,
+      demoBannerDismissed: false,
       mobileSidebarOpen: false,
       commandPaletteOpen: false,
       activeModal: null,
@@ -58,6 +62,7 @@ export const useUIStore = create<UIState>()(
       notifications: [],
 
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      setDemoBannerDismissed: (demoBannerDismissed) => set({ demoBannerDismissed }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setMobileSidebarOpen: (mobileSidebarOpen) => set({ mobileSidebarOpen }),
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
@@ -88,6 +93,7 @@ export const useUIStore = create<UIState>()(
       // Persist only non-sensitive UI preferences
       partialize: (state) => ({
         sidebarCollapsed: state.sidebarCollapsed,
+        demoBannerDismissed: state.demoBannerDismissed,
       }),
     }
   )

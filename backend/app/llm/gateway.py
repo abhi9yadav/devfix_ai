@@ -169,6 +169,24 @@ class LLMGateway:
             except Exception:
                 active_db = None
 
+        if request.user_id and active_db is not None:
+            from app.services.demo_service import demo_service
+
+            demo_live_ok, demo_reason = await demo_service.check_live_ai_allowed(
+                request.user_id, active_db
+            )
+            if not demo_live_ok:
+                await self._emit(
+                    request.session_id,
+                    "ALL_MODELS_EXHAUSTED",
+                    {"agent": request.agent_name, "message": demo_reason},
+                )
+                raise AllModelsExhaustedError(
+                    demo_reason,
+                    attempts=[{"reason": "demo_llm_budget_or_policy"}],
+                )
+            await demo_service.record_demo_llm_call(request.user_id, active_db)
+
         custom_docs = await self._load_user_custom_docs(request.user_id, db=active_db)
         custom_map = {str(d["_id"]): d for d in custom_docs}
 

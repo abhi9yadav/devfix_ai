@@ -14,10 +14,12 @@ from app.agents.planner import run_planner
 from app.agents.reviewer import run_reviewer
 from app.agents.state import DevFixGraphState
 from app.agents.validator import run_validator
+from app.api.deps import is_demo_user
 from app.core.config import get_settings
 from app.llm.exceptions import AllModelsExhaustedError
 from app.llm.gateway import LLMGateway, get_llm_gateway
 from app.llm.schemas import LLMPreferences
+from app.services.demo_service import demo_expiry_for_user
 from app.services.events import event_bus
 from app.services.llm_settings_service import llm_settings_service
 from app.tools.registry import ToolContext
@@ -42,6 +44,7 @@ async def _persist_session_state(
         "review_results": state.get("review_results"),
         "errors": state.get("errors", []),
         "token_usage": state.get("token_usage", {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}),
+        "source_mode": state.get("source_mode", "live_ai"),
         "graph_state": compact_state,
     }
     if extra:
@@ -205,6 +208,8 @@ async def execute_scan_workflow(
         "current_agent": "planner",
         "checkpoint_node": "planner",
         "is_private_repo": bool(repo.get("private", False)),
+        "is_demo_user": is_demo_user(user),
+        "source_mode": "live_ai",
         "execution_steps": [],
         "tool_call_history": [],
         "retry_count": 0,
@@ -239,32 +244,36 @@ async def execute_scan_workflow(
         final_state = await compiled.ainvoke(initial_state)
 
         now = datetime.now(UTC)
+        demo_exp = demo_expiry_for_user(user)
+        demo_flag = is_demo_user(user)
         issues_to_insert = []
         for item in final_state.get("detected_issues", []):
-            issues_to_insert.append(
-                {
-                    "repository_id": repo["id"],
-                    "scan_id": scan_id,
-                    "user_id": user["id"],
-                    "title": item["title"],
-                    "description": item["description"],
-                    "severity": item["severity"],
-                    "category": item["category"],
-                    "source_type": item.get("source_type", "ai_hypothesis"),
-                    "file_path": item["file_path"],
-                    "line_start": item["line_start"],
-                    "line_end": item["line_end"],
-                    "root_cause": item["root_cause"],
-                    "evidence": item["evidence"],
-                    "confidence": item["confidence"],
-                    "recommended_solution": item["recommended_solution"],
-                    "estimated_impact": item["estimated_impact"],
-                    "language": item.get("language", ""),
-                    "repository_name": repo["full_name"],
-                    "status": "open",
-                    "created_at": now,
-                }
-            )
+            issue_rec: dict[str, Any] = {
+                "repository_id": repo["id"],
+                "scan_id": scan_id,
+                "user_id": user["id"],
+                "title": item["title"],
+                "description": item["description"],
+                "severity": item["severity"],
+                "category": item["category"],
+                "source_type": item.get("source_type", "ai_hypothesis"),
+                "file_path": item["file_path"],
+                "line_start": item["line_start"],
+                "line_end": item["line_end"],
+                "root_cause": item["root_cause"],
+                "evidence": item["evidence"],
+                "confidence": item["confidence"],
+                "recommended_solution": item["recommended_solution"],
+                "estimated_impact": item["estimated_impact"],
+                "language": item.get("language", ""),
+                "repository_name": repo["full_name"],
+                "status": "open",
+                "is_demo": demo_flag,
+                "created_at": now,
+            }
+            if demo_exp is not None:
+                issue_rec["expires_at"] = demo_exp
+            issues_to_insert.append(issue_rec)
         if issues_to_insert:
             await db.issues.insert_many(issues_to_insert)
 
@@ -372,6 +381,8 @@ async def execute_fix_workflow(
         "current_agent": "fixer",
         "checkpoint_node": "fixer",
         "is_private_repo": bool(repo.get("private", False)),
+        "is_demo_user": is_demo_user(user),
+        "source_mode": "live_ai",
         "execution_steps": [],
         "tool_call_history": [],
         "retry_count": 0,
@@ -408,7 +419,9 @@ async def execute_fix_workflow(
 
         patch = final_state.get("proposed_patch") or {}
         now = datetime.now(UTC)
-        fix_doc = {
+        demo_exp = demo_expiry_for_user(user)
+        demo_flag = is_demo_user(user)
+        fix_doc: dict[str, Any] = {
             "user_id": user["id"],
             "repository_id": repo["id"],
             "issue_id": issue["id"],
@@ -430,8 +443,12 @@ async def execute_fix_workflow(
             "pull_request_url": None,
             "pull_request_number": None,
             "branch_name": None,
+            "source_mode": final_state.get("source_mode", "live_ai"),
+            "is_demo": demo_flag,
             "created_at": now,
         }
+        if demo_exp is not None:
+            fix_doc["expires_at"] = demo_exp
         res = await db.fixes.insert_one(fix_doc)
         fix_id = str(res.inserted_id)
 

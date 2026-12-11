@@ -6,7 +6,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, is_demo_user
 from app.core.database import get_db
 from app.core.security import validate_github_repo_url
 from app.schemas.agent import FixOut, ScanOut
@@ -18,6 +18,7 @@ from app.schemas.repository import (
 )
 from app.schemas.user import ApiResponse, serialize_doc, utcnow
 from app.services.audit import log_audit_event
+from app.services.demo_service import demo_expiry_for_user
 from app.services.github import GitHubAPIError, GitHubService
 from app.services.repo_access import (
     check_repo_write_access,
@@ -58,7 +59,8 @@ async def connect_repository(
         existing = await db.repositories.find_one({"user_id": uid, "full_name": full_name})
         if existing:
             return ApiResponse(data=await _enrich_repo_stats(existing, db))
-        doc = {
+        exp = demo_expiry_for_user(current_user)
+        doc: dict[str, Any] = {
             "user_id": uid,
             "github_repository_id": None,
             "name": "sample-buggy-app",
@@ -71,6 +73,8 @@ async def connect_repository(
             "last_scan_at": None,
             "created_at": now,
         }
+        if exp is not None:
+            doc["expires_at"] = exp
         res = await db.repositories.insert_one(doc)
         doc["_id"] = res.inserted_id
         await log_audit_event(
@@ -81,6 +85,12 @@ async def connect_repository(
             ip_address=request.client.host if request.client else "",
         )
         return ApiResponse(data=await _enrich_repo_stats(doc, db))
+
+    if is_demo_user(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo sessions can only explore the bundled demo repository. Create a permanent account to connect GitHub repositories.",
+        )
 
     if not payload.repository_url:
         raise HTTPException(

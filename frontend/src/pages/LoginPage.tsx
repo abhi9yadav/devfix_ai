@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, Bot, Github, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, Bot, Github, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -11,10 +11,10 @@ import {
 import { useAuth } from "@/context/AuthContext";
 
 export function LoginPage() {
-  const { firebaseUser, loading } = useAuth();
+  const { firebaseUser, loading, startDemoSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [submitting, setSubmitting] = useState<"google" | "github" | null>(null);
+  const [submitting, setSubmitting] = useState<"google" | "github" | "demo" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const from =
@@ -26,10 +26,15 @@ export function LoginPage() {
     }
   }, [firebaseUser, loading, navigate, from]);
 
-  const handleSignIn = async (provider: "google" | "github") => {
+  const handleSignIn = async (provider: "google" | "github" | "demo") => {
     setError(null);
     setSubmitting(provider);
     try {
+      if (provider === "demo") {
+        await startDemoSession();
+        navigate("/app/dashboard", { replace: true });
+        return;
+      }
       if (provider === "google") {
         await signInWithGoogle();
       } else {
@@ -104,6 +109,29 @@ export function LoginPage() {
               <Github className="h-4 w-4" />
             )}
             <span>Continue with GitHub</span>
+          </Button>
+
+          <div className="relative py-1">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-subtle" />
+            </div>
+            <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+              <span className="bg-panel px-2 text-ink-muted">Instant Evaluator Sandbox</span>
+            </div>
+          </div>
+
+          <Button
+            className="w-full border-primary/40 bg-primary/10 text-ink-primary hover:bg-primary/20"
+            variant="outline"
+            disabled={submitting !== null || !isFirebaseConfigured}
+            onClick={() => handleSignIn("demo")}
+          >
+            {submitting === "demo" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4 text-primary" />
+            )}
+            <span>Try Live Demo</span>
           </Button>
 
           <div className="space-y-1 pt-2 text-center text-[11px] text-ink-muted">

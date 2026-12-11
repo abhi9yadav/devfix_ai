@@ -99,6 +99,15 @@ class Settings(BaseSettings):
     max_fix_retries: int = Field(default=3)
     enable_docker_test_sandbox: bool = Field(default=False)
 
+    # Demo Workspace Mode
+    demo_mode_enabled: bool = Field(default=True)
+    demo_session_ttl_hours: int = Field(default=24, ge=1, le=168)
+    demo_max_agent_sessions: int = Field(default=5, ge=1, le=50)
+    demo_max_llm_calls: int = Field(default=25, ge=1, le=200)
+    demo_allow_live_ai: bool = Field(default=True)
+    demo_allow_real_github_writes: bool = Field(default=False)
+    demo_max_sessions_per_ip_hour: int = Field(default=20, ge=1, le=200)
+
     @field_validator("mongodb_uri", mode="before")
     @classmethod
     def _clean_uri(cls, v: str) -> str:

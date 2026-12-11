@@ -84,7 +84,7 @@ Configured in [frontend/vercel.json](../frontend/vercel.json):
 
 ## 4. Firebase Authentication Configuration
 
-1. Open **Firebase Console -> Authentication -> Sign-in method** and ensure **Google** and **GitHub** are enabled.
+1. Open **Firebase Console -> Authentication -> Sign-in method** and ensure **Google**, **GitHub**, and **Anonymous** (required for **Try Live Demo**) are enabled.
 2. Open **Firebase Console -> Authentication -> Settings -> Authorized domains** and add:
    - Your production Vercel domain (e.g., `<your-app>.vercel.app`)
    - Any custom frontend domain

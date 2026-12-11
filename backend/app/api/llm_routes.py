@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, is_demo_user, require_regular_user
 from app.core.database import get_db
 from app.llm.gateway import get_llm_gateway
 from app.llm.presets import list_presets_payload
@@ -77,7 +77,7 @@ async def list_models(
     if free_only:
         models = [m for m in models if m.is_free]
 
-    if include_custom:
+    if include_custom and not is_demo_user(current_user):
         custom_models = await custom_provider_service.get_models_for_user(current_user["id"], db)
         if provider:
             custom_models = [
@@ -130,6 +130,18 @@ async def update_llm_preferences(
     current_user: dict[str, Any] = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[LLMPreferences]:
+    if is_demo_user(current_user):
+        if (
+            payload.free_only is False
+            or payload.allow_paid_models is True
+            or payload.credential_source == "personal"
+            or payload.routing_policy in ("personal_only", "hybrid_auto")
+            or payload.selected_provider_config_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Demo sessions are restricted to free-tier built-in providers. Create a permanent account for BYOK or paid models.",
+            )
     updated = await llm_settings_service.update_preferences(current_user["id"], payload, db)
     await log_audit_event(
         user_id=current_user["id"],
@@ -206,7 +218,7 @@ async def get_fallback_history(
 
 @router.get("/custom-providers", response_model=ApiResponse[list[CustomProviderOut]])
 async def list_custom_providers(
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[list[CustomProviderOut]]:
     items = await custom_provider_service.list_providers(current_user["id"], db)
@@ -221,7 +233,7 @@ async def list_custom_providers(
 async def create_custom_provider(
     payload: CustomProviderCreate,
     request: Request,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[CustomProviderOut]:
     created = await custom_provider_service.create_provider(current_user["id"], payload, db)
@@ -243,7 +255,7 @@ async def create_custom_provider(
 @router.get("/custom-providers/{provider_id}", response_model=ApiResponse[CustomProviderOut])
 async def get_custom_provider(
     provider_id: str,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[CustomProviderOut]:
     item = await custom_provider_service.get_provider(provider_id, current_user["id"], db)
@@ -255,7 +267,7 @@ async def update_custom_provider(
     provider_id: str,
     payload: CustomProviderUpdate,
     request: Request,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[CustomProviderOut]:
     updated = await custom_provider_service.update_provider(
@@ -276,7 +288,7 @@ async def update_custom_provider(
 async def delete_custom_provider(
     provider_id: str,
     request: Request,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, bool]]:
     await custom_provider_service.delete_provider(provider_id, current_user["id"], db)
@@ -294,7 +306,7 @@ async def delete_custom_provider(
 async def test_custom_provider(
     provider_id: str,
     payload: CustomProviderTestRequest | None = None,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, Any]]:
     req = payload or CustomProviderTestRequest()
@@ -311,7 +323,7 @@ async def test_custom_provider(
 @router.get("/custom-providers/{provider_id}/models", response_model=ApiResponse[list[ModelMetadata]])
 async def list_custom_provider_models(
     provider_id: str,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[list[ModelMetadata]]:
     item = await custom_provider_service.get_provider(provider_id, current_user["id"], db)
@@ -324,7 +336,7 @@ async def list_custom_provider_models(
 )
 async def refresh_custom_provider_models(
     provider_id: str,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[list[ModelMetadata]]:
     models = await custom_provider_service.refresh_models(provider_id, current_user["id"], db)
@@ -336,7 +348,7 @@ async def rotate_custom_provider_key(
     provider_id: str,
     payload: CustomProviderRotateKeyRequest | None = None,
     request: Request = None,  # type: ignore[assignment]
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[CustomProviderOut]:
     rotated = await custom_provider_service.rotate_key(

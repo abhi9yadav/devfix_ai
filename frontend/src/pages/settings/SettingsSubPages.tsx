@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useUIStore } from "@/stores/uiStore";
 import { useGitHubStatus } from "@/hooks/useRepositories";
 import { apiRequest } from "@/services/apiClient";
 import {
@@ -26,8 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export function ProfileSettingsPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, isDemoUser, upgradeDemoAccount, refreshUser } = useAuth();
   const [name, setName] = useState(user?.name || "");
+  const [upgrading, setUpgrading] = useState<"google" | "github" | null>(null);
+  const [upgradeErr, setUpgradeErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) setName(user.name);
@@ -46,32 +49,99 @@ export function ProfileSettingsPage() {
   });
 
   return (
-    <Card className="border-subtle bg-panel">
-      <CardHeader>
-        <CardTitle>Profile</CardTitle>
-        <CardDescription>Manage your account display name and identity</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium">Display Name</label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+    <div className="space-y-4">
+      {isDemoUser && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader>
+            <CardTitle>Upgrade Demo Workspace to Permanent Account</CardTitle>
+            <CardDescription>
+              Link Google or GitHub to keep your demo scans, detected issues, and fixes while unlocking GitHub App repository connections, BYOK API keys, and real Pull Requests.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {upgradeErr && (
+              <div className="rounded border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-status-error">
+                {upgradeErr}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={upgrading !== null}
+                onClick={async () => {
+                  setUpgradeErr(null);
+                  setUpgrading("google");
+                  try {
+                    await upgradeDemoAccount("google");
+                    toast.success("Upgraded to permanent account! Demo history preserved.");
+                  } catch (err) {
+                    setUpgradeErr(err instanceof Error ? err.message : "Upgrade failed");
+                  } finally {
+                    setUpgrading(null);
+                  }
+                }}
+              >
+                {upgrading === "google" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Upgrade with Google</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={upgrading !== null}
+                onClick={async () => {
+                  setUpgradeErr(null);
+                  setUpgrading("github");
+                  try {
+                    await upgradeDemoAccount("github");
+                    toast.success("Upgraded to permanent account! Demo history preserved.");
+                  } catch (err) {
+                    setUpgradeErr(err instanceof Error ? err.message : "Upgrade failed");
+                  } finally {
+                    setUpgrading(null);
+                  }
+                }}
+              >
+                {upgrading === "github" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Github className="h-3.5 w-3.5" />
+                )}
+                <span>Upgrade with GitHub</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="border-subtle bg-panel">
+        <CardHeader>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>Manage your account display name and identity</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Display Name</label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Email</label>
+              <Input value={user?.email || (isDemoUser ? "Temporary demo visitor" : "")} disabled />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium">Email</label>
-            <Input value={user?.email || ""} disabled />
-          </div>
-        </div>
-        <Button size="sm" onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
-          {updateMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          <span>Save Profile</span>
-        </Button>
-      </CardContent>
-    </Card>
+          <Button size="sm" onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            <span>Save Profile</span>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 export function GitHubSettingsPage() {
+  const { isDemoUser } = useAuth();
+  const openModal = useUIStore((s) => s.openModal);
   const ghStatus = useGitHubStatus();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -264,27 +334,36 @@ export function GitHubSettingsPage() {
               </Button>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={!status?.app_configured || connecting}
-                  onClick={handleConnect}
-                >
-                  {connecting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
+                {isDemoUser ? (
+                  <Button size="sm" onClick={() => openModal({ type: "upgrade_demo" })}>
                     <Github className="h-3.5 w-3.5" />
-                  )}
-                  <span>{isRevokedOrSuspended ? "Reconnect GitHub App" : "Install GitHub App"}</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!status?.app_configured || linkingExisting}
-                  onClick={handleLinkExisting}
-                >
-                  {linkingExisting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Already Installed? Link Existing</span>
-                </Button>
+                    <span>Create Account to Connect GitHub</span>
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={!status?.app_configured || connecting}
+                      onClick={handleConnect}
+                    >
+                      {connecting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Github className="h-3.5 w-3.5" />
+                      )}
+                      <span>{isRevokedOrSuspended ? "Reconnect GitHub App" : "Install GitHub App"}</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!status?.app_configured || linkingExisting}
+                      onClick={handleLinkExisting}
+                    >
+                      {linkingExisting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Already Installed? Link Existing</span>
+                    </Button>
+                  </>
+                )}
               </div>
             )}
           </div>

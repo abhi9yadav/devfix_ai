@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, GitBranch, GitPullRequest, X } from "lucide-react";
+import { ExternalLink, GitBranch, GitPullRequest, Sparkles, X } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useUIStore } from "@/stores/uiStore";
 import { fixService } from "@/services/fixService";
 import { useRepositories } from "@/hooks/useRepositories";
 import { EmptyState, ErrorState, LoadingSkeleton } from "@/components/feedback/FeedbackStates";
@@ -11,6 +13,8 @@ import { formatRelativeDate } from "@/lib/utils";
 import type { PullRequestRecord } from "@/types/api";
 
 export function PullRequestsPage() {
+  const { isDemoUser } = useAuth();
+  const openModal = useUIStore((s) => s.openModal);
   const [selectedPR, setSelectedPR] = useState<PullRequestRecord | null>(null);
   const prsQuery = useQuery({
     queryKey: ["pull-requests"],
@@ -70,6 +74,11 @@ export function PullRequestsPage() {
                 >
                   <td className="px-4 py-3 font-medium">
                     #{pr.pr_number} — {pr.title}
+                    {pr.is_demo && (
+                      <Badge variant="warning" className="ml-2 text-[10px]">
+                        Demo Pull Request
+                      </Badge>
+                    )}
                   </td>
                   <td className="px-4 py-3 font-mono text-ink-secondary">
                     {repoNameMap.get(pr.repository_id) || pr.repository_id}
@@ -81,21 +90,28 @@ export function PullRequestsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="success">{pr.status}</Badge>
+                    <Badge variant={pr.is_demo ? "warning" : "success"}>{pr.status}</Badge>
                   </td>
                   <td className="px-4 py-3 text-ink-muted">
                     {formatRelativeDate(pr.created_at)}
                   </td>
                   <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    <a
-                      href={pr.pr_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      <span>Open PR</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {pr.pr_url ? (
+                      <a
+                        href={pr.pr_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        <span>Open PR</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-status-warning">
+                        <Sparkles className="h-3 w-3" />
+                        <span>Simulated Preview</span>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -119,9 +135,14 @@ export function PullRequestsPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 space-y-4 p-4 text-xs">
+            <div className="flex-1 overflow-y-auto space-y-4 p-4 text-xs">
               <div>
-                <Badge variant="success">{selectedPR.status}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant={selectedPR.is_demo ? "warning" : "success"}>
+                    {selectedPR.status}
+                  </Badge>
+                  {selectedPR.is_demo && <Badge variant="outline">Simulated Demo PR</Badge>}
+                </div>
                 <h3 className="mt-2 text-base font-semibold">{selectedPR.title}</h3>
               </div>
               <div className="space-y-1 font-mono text-ink-secondary">
@@ -129,13 +150,37 @@ export function PullRequestsPage() {
                 <p>Branch: {selectedPR.branch_name}</p>
                 <p>Created: {formatRelativeDate(selectedPR.created_at)}</p>
               </div>
+              {selectedPR.commit_message && (
+                <div className="rounded border border-subtle bg-app p-2.5 space-y-1">
+                  <p className="text-[11px] font-medium text-ink-muted">Proposed Commit Message</p>
+                  <p className="font-mono text-[11px] whitespace-pre-wrap">{selectedPR.commit_message}</p>
+                </div>
+              )}
+              {selectedPR.body && (
+                <div className="rounded border border-subtle bg-app p-2.5 space-y-1">
+                  <p className="text-[11px] font-medium text-ink-muted">PR Description</p>
+                  <p className="whitespace-pre-wrap text-[11px] text-ink-secondary">{selectedPR.body}</p>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 pt-2">
-                <a href={selectedPR.pr_url} target="_blank" rel="noreferrer">
-                  <Button size="sm">
-                    <span>Open on GitHub</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
+                {selectedPR.pr_url ? (
+                  <a href={selectedPR.pr_url} target="_blank" rel="noreferrer">
+                    <Button size="sm">
+                      <span>Open on GitHub</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </a>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSelectedPR(null);
+                      if (isDemoUser) openModal({ type: "upgrade_demo" });
+                    }}
+                  >
+                    <span>Connect your GitHub account to create a real pull request</span>
                   </Button>
-                </a>
+                )}
                 <Link to={`/app/fixes/${selectedPR.fix_id}`}>
                   <Button size="sm" variant="outline">
                     View Fix Diff

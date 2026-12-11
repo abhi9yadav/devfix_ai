@@ -52,6 +52,7 @@ interface WorkspaceStoreState {
   setActiveRepository: (repoId: string, defaultBranch?: string) => void;
   getSnapshot: (repoId: string) => RepoWorkspaceSnapshot;
   updateRepoState: (repoId: string, patch: Partial<RepoWorkspaceSnapshot>) => void;
+  resetRepoWorkspace: (repoId: string) => void;
   openTab: (repoId: string, tab: WorkspaceTab) => void;
   closeTab: (repoId: string, tabId: string) => void;
   closeOtherTabs: (repoId: string, tabId: string) => void;
@@ -95,6 +96,16 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
               ...state.byRepo,
               [repoId]: { ...cur, ...patch },
             },
+          };
+        }),
+
+      resetRepoWorkspace: (repoId) =>
+        set((state) => {
+          const next = { ...state.byRepo };
+          delete next[repoId];
+          return {
+            byRepo: next,
+            activeRepositoryId: state.activeRepositoryId === repoId ? null : state.activeRepositoryId,
           };
         }),
 

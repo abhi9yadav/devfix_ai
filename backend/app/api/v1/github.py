@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, is_demo_user, require_regular_user
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
@@ -210,6 +210,8 @@ async def github_status(
     current_user: dict[str, Any] = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[GitHubConnectionStatus]:
+    if is_demo_user(current_user):
+        return ApiResponse(data=_build_status_payload(None))
     conn = await db.github_connections.find_one({"user_id": current_user["id"]})
     return ApiResponse(data=_build_status_payload(conn))
 
@@ -219,7 +221,7 @@ async def github_connect(
     request: Request,
     return_to: str = Query(default="/app/repositories"),
     mode: Literal["install", "link"] = Query(default="install"),
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, str]]:
     """Initiate independent GitHub App installation or existing-installation linking flow."""
@@ -436,7 +438,7 @@ async def github_callback(
 async def complete_pending_installation(
     payload: CompleteInstallationRequest,
     request: Request,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, Any]]:
     """Verify and associate an installation_id returned without `state` for an authenticated Firebase user."""
@@ -516,7 +518,7 @@ async def complete_pending_installation(
 async def link_existing_installation(
     request: Request,
     return_to: str = Query(default="/app/repositories"),
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, Any]]:
     """Detect and link a user's already-installed GitHub App installation without uninstalling."""
@@ -599,7 +601,7 @@ async def link_existing_installation(
 
 @router.post("/refresh", response_model=ApiResponse[GitHubConnectionStatus])
 async def refresh_github_connection(
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[GitHubConnectionStatus]:
     """Re-verify GitHub App installation status and repository selection."""
@@ -674,7 +676,7 @@ async def refresh_github_connection(
 
 @router.get("/repositories", response_model=ApiResponse[list[GitHubRepoSummary]])
 async def list_github_repositories(
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[list[GitHubRepoSummary]]:
     """List repositories authorized under the user's verified GitHub App installation."""
@@ -736,7 +738,7 @@ async def list_github_repositories(
 @router.delete("/connection", response_model=ApiResponse[dict[str, bool]])
 async def disconnect_github(
     request: Request,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_regular_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> ApiResponse[dict[str, bool]]:
     await db.github_connections.delete_one({"user_id": current_user["id"]})

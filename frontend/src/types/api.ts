@@ -15,6 +15,9 @@ export interface User {
   name: string;
   email: string;
   avatar: string;
+  user_type?: "regular" | "demo";
+  is_admin?: boolean;
+  demo_expires_at?: string | null;
   preferences: UserPreferences;
   created_at: string;
   updated_at: string;
@@ -163,6 +166,8 @@ export interface AgentSession {
   token_usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
   fix_id?: string | null;
   pull_request_url?: string | null;
+  source_mode?: string | null;
+  is_demo?: boolean;
   started_at: string;
   completed_at?: string | null;
 }
@@ -209,6 +214,8 @@ export interface Fix {
   pull_request_url?: string | null;
   pull_request_number?: number | null;
   branch_name?: string | null;
+  source_mode?: string | null;
+  is_demo?: boolean;
   created_at: string;
 }
 
@@ -220,8 +227,41 @@ export interface PullRequestRecord {
   pr_number: number;
   pr_url: string;
   title: string;
+  body?: string;
+  commit_message?: string;
+  changed_files?: Array<{ path: string; additions: number; deletions: number }>;
+  validation_summary?: string;
+  is_demo?: boolean;
   status: string;
   created_at: string;
+}
+
+export interface DemoSessionStatus {
+  demo_session_id: string;
+  user_id: string;
+  user_type: "regular" | "demo";
+  created_at: string;
+  expires_at: string;
+  demo_repository: Repository;
+  latest_session_id?: string | null;
+  latest_fix_id?: string | null;
+  pull_requests_count: number;
+  usage: {
+    agent_sessions_started: number;
+    llm_calls: number;
+    effective_network_llm_calls: number;
+    fixes_generated: number;
+    pull_requests_previewed: number;
+  };
+  limits: {
+    max_agent_sessions: number;
+    max_llm_calls: number;
+    allow_live_ai: boolean;
+    allow_real_github_writes: boolean;
+    remaining_agent_sessions: number;
+    remaining_llm_calls: number;
+  };
+  recorded_walkthrough_available: boolean;
 }
 
 export interface DashboardStats {

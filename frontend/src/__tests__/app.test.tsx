@@ -34,11 +34,12 @@ describe("Core Pages", () => {
     expect(
       screen.getByText(/From Bugs to Pull Requests, Powered by AI\./i)
     ).toBeInTheDocument();
+    expect(screen.getAllByText(/Try Live Demo/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/1\. Planner/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/4\. Human Approval & PR/i).length).toBeGreaterThan(0);
   });
 
-  it("renders Google and GitHub sign-in buttons on LoginPage", () => {
+  it("renders Google, GitHub, and Try Live Demo buttons on LoginPage", () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -48,6 +49,7 @@ describe("Core Pages", () => {
     );
     expect(screen.getByText(/Continue with Google/i)).toBeInTheDocument();
     expect(screen.getByText(/Continue with GitHub/i)).toBeInTheDocument();
+    expect(screen.getByText(/Try Live Demo/i)).toBeInTheDocument();
   });
 });
 

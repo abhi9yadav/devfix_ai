@@ -120,7 +120,10 @@ async def run_planner(
                         if isinstance(p, dict)
                     ]
         except AllModelsExhaustedError:
-            raise
+            if state.get("is_demo_user"):
+                model_note = " (recorded demo fallback)"
+            else:
+                raise
         except LLMGatewayError:
             # Non-exhaustion errors fall back to deterministic file selection
             pass

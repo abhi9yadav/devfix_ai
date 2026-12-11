@@ -4,6 +4,8 @@ import {
   getRedirectResult,
   GoogleAuthProvider,
   GithubAuthProvider,
+  linkWithPopup,
+  signInAnonymously,
   signInWithPopup,
   signOut as firebaseSignOut,
   type Auth,
@@ -68,6 +70,56 @@ export async function signInWithGithub() {
   const provider = new GithubAuthProvider();
   // Firebase Authentication is strictly for user identity; repository access is authorized separately via DevFix GitHub App.
   provider.addScope("read:user");
+  return desktopPopupSignIn(provider);
+}
+
+export async function signInAsDemo() {
+  if (!auth) {
+    throw new Error("Firebase client configuration is missing.");
+  }
+  try {
+    return await signInAnonymously(auth);
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code || "";
+    if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
+      throw new Error(
+        "Anonymous sign-in is disabled in Firebase Authentication. Enable the 'Anonymous' sign-in provider in Firebase Console."
+      );
+    }
+    throw err;
+  }
+}
+
+export async function upgradeDemoWithProvider(providerName: "google" | "github") {
+  if (!auth) {
+    throw new Error("Firebase client configuration is missing.");
+  }
+  const current = auth.currentUser;
+  const provider =
+    providerName === "google" ? new GoogleAuthProvider() : new GithubAuthProvider();
+  if (providerName === "google") {
+    (provider as GoogleAuthProvider).setCustomParameters({ prompt: "select_account" });
+  } else {
+    (provider as GithubAuthProvider).addScope("read:user");
+  }
+
+  if (current && current.isAnonymous) {
+    try {
+      return await linkWithPopup(current, provider);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || "";
+      if (code === "auth/credential-already-in-use") {
+        // Account already exists: sign into existing permanent account instead of failing silently
+        return desktopPopupSignIn(provider);
+      }
+      if (code === "auth/popup-blocked") {
+        throw new Error(
+          "Sign-in popup was blocked by your browser. Allow popups for this site and try again."
+        );
+      }
+      throw err;
+    }
+  }
   return desktopPopupSignIn(provider);
 }
 

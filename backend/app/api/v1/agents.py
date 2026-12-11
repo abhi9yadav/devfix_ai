@@ -8,11 +8,12 @@ from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.agents.graph import execute_fix_workflow, execute_scan_workflow
-from app.api.deps import get_current_user, get_current_user_sse
+from app.api.deps import get_current_user, get_current_user_sse, is_demo_user
 from app.core.database import get_db
 from app.core.tasks import spawn_background_task
 from app.schemas.agent import AgentSessionCreate, AgentSessionOut
 from app.schemas.user import ApiResponse, serialize_doc, utcnow
+from app.services.demo_service import demo_expiry_for_user, demo_service
 from app.services.events import event_bus
 from app.services.repo_access import fetch_repo_head_sha, get_owned_repository
 
@@ -31,9 +32,12 @@ async def create_agent_session(
 ) -> ApiResponse[AgentSessionOut]:
     uid = current_user["id"]
     repo = await get_owned_repository(payload.repository_id, uid, db)
+    await demo_service.check_and_consume_agent_session_quota(current_user, db)
     now = utcnow()
+    demo_exp = demo_expiry_for_user(current_user)
+    demo_flag = is_demo_user(current_user)
 
-    session_doc = {
+    session_doc: dict[str, Any] = {
         "user_id": uid,
         "repository_id": payload.repository_id,
         "repository_name": repo["full_name"],
@@ -50,9 +54,12 @@ async def create_agent_session(
         "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         "fix_id": None,
         "pull_request_url": None,
+        "is_demo": demo_flag,
         "started_at": now,
         "completed_at": None,
     }
+    if demo_exp is not None:
+        session_doc["expires_at"] = demo_exp
     res = await db.agent_sessions.insert_one(session_doc)
     session_doc["_id"] = res.inserted_id
     session_id = str(res.inserted_id)
@@ -76,7 +83,7 @@ async def create_agent_session(
             name=f"fix:{session_id}",
         )
     else:
-        scan_doc = {
+        scan_doc: dict[str, Any] = {
             "repository_id": payload.repository_id,
             "user_id": uid,
             "status": "running",
@@ -84,9 +91,12 @@ async def create_agent_session(
             "issues_found": 0,
             "session_id": session_id,
             "error_message": None,
+            "is_demo": demo_flag,
             "started_at": now,
             "completed_at": None,
         }
+        if demo_exp is not None:
+            scan_doc["expires_at"] = demo_exp
         scan_res = await db.scans.insert_one(scan_doc)
         spawn_background_task(
             execute_scan_workflow(

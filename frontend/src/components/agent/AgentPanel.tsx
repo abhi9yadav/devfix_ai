@@ -23,10 +23,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 const QUICK_PROMPTS = [
-  "Scan this repository.",
-  "Find authentication bugs.",
-  "Explain this file.",
-  "Find missing error handling.",
+  "Analyze this repository for bugs.",
+  "Find missing input validation.",
+  "Explain the detected issue.",
+  "Generate a fix for this bug.",
+  "Review the proposed patch.",
 ];
 
 export function AgentPanel({
@@ -252,6 +253,11 @@ export function AgentPanel({
                 </div>
               </div>
               <p className="font-medium text-ink-primary">{activeSession.request}</p>
+              {activeSession.source_mode === "recorded_demo_fallback" && (
+                <Badge variant="warning" className="text-[10px]">
+                  Recorded Demo Walkthrough (live AI unavailable or budget reached)
+                </Badge>
+              )}
               {activeSession.status === "running" && (
                 <div className="flex items-center gap-1.5 text-[11px] text-primary">
                   <Loader2 className="h-3 w-3 animate-spin" />

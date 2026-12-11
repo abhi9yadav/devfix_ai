@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useUIStore } from "@/stores/uiStore";
 import { useDisconnectRepository, useGitHubStatus } from "@/hooks/useRepositories";
 import { repositoryService } from "@/services/repositoryService";
@@ -28,6 +29,9 @@ import type { GitHubRepoSummary } from "@/types/api";
 export function GlobalOverlays() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { isDemoUser, upgradeDemoAccount } = useAuth();
+  const [upgradingProvider, setUpgradingProvider] = useState<"google" | "github" | null>(null);
+  const [upgradeErr, setUpgradeErr] = useState<string | null>(null);
 
   const activeModal = useUIStore((s) => s.activeModal);
   const closeModal = useUIStore((s) => s.closeModal);
@@ -210,44 +214,69 @@ export function GlobalOverlays() {
                 )}
 
                 {connectTab === "url" ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!repoUrl.trim()) return;
-                      connectMutation.mutate({ repository_url: repoUrl.trim() });
-                    }}
-                    className="space-y-3"
-                  >
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-ink-secondary">
-                        GitHub Repository URL
-                      </label>
-                      <Input
-                        autoFocus
-                        placeholder="https://github.com/owner/repository"
-                        value={repoUrl}
-                        onChange={(e) => setRepoUrl(e.target.value)}
-                        className="font-mono text-xs"
-                      />
+                  isDemoUser ? (
+                    <div className="space-y-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+                      <p className="text-status-warning">
+                        Demo visitors explore the isolated bundled Demo Repository (`sample-buggy-app`). Create a permanent account to import arbitrary GitHub repositories or connect GitHub.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => connectMutation.mutate({ is_demo: true })}
+                          disabled={connectMutation.isPending}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>Open Demo Repository</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => useUIStore.getState().openModal({ type: "upgrade_demo" })}
+                        >
+                          <span>Create Permanent Account</span>
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="ghost" size="sm" onClick={closeModal}>
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={!repoUrl.trim() || connectMutation.isPending}
-                      >
-                        {connectMutation.isPending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Plus className="h-3.5 w-3.5" />
-                        )}
-                        <span>Import Repository</span>
-                      </Button>
-                    </div>
-                  </form>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!repoUrl.trim()) return;
+                        connectMutation.mutate({ repository_url: repoUrl.trim() });
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-ink-secondary">
+                          GitHub Repository URL
+                        </label>
+                        <Input
+                          autoFocus
+                          placeholder="https://github.com/owner/repository"
+                          value={repoUrl}
+                          onChange={(e) => setRepoUrl(e.target.value)}
+                          className="font-mono text-xs"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" size="sm" onClick={closeModal}>
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={!repoUrl.trim() || connectMutation.isPending}
+                        >
+                          {connectMutation.isPending ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Plus className="h-3.5 w-3.5" />
+                          )}
+                          <span>Import Repository</span>
+                        </Button>
+                      </div>
+                    </form>
+                  )
                 ) : (
                   <div className="space-y-2.5">
                     {!ghStatus.data?.connected ? (
@@ -486,6 +515,75 @@ export function GlobalOverlays() {
                       </kbd>
                     </div>
                   ))}
+                </div>
+              </>
+            )}
+
+            {activeModal.type === "upgrade_demo" && (
+              <>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-primary" />
+                    <h2 className="text-base font-semibold">Upgrade Demo Account</h2>
+                  </div>
+                  <button type="button" onClick={closeModal} className="rounded p-1 hover:bg-hover">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="text-xs text-ink-secondary leading-relaxed">
+                  Link a Google or GitHub account to convert this temporary Demo Workspace into a permanent account while keeping your scans, detected issues, and fixes. Permanent accounts can connect personal GitHub repositories, configure encrypted BYOK keys, and create real Pull Requests.
+                </p>
+                {upgradeErr && (
+                  <div className="rounded border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-status-error">
+                    {upgradeErr}
+                  </div>
+                )}
+                <div className="space-y-2 pt-1">
+                  <Button
+                    className="w-full"
+                    disabled={upgradingProvider !== null}
+                    onClick={async () => {
+                      setUpgradeErr(null);
+                      setUpgradingProvider("google");
+                      try {
+                        await upgradeDemoAccount("google");
+                        toast.success("Demo account upgraded! Your history has been preserved.");
+                        closeModal();
+                      } catch (err) {
+                        setUpgradeErr(err instanceof Error ? err.message : "Upgrade failed");
+                      } finally {
+                        setUpgradingProvider(null);
+                      }
+                    }}
+                  >
+                    {upgradingProvider === "google" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>Upgrade with Google</span>
+                  </Button>
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    disabled={upgradingProvider !== null}
+                    onClick={async () => {
+                      setUpgradeErr(null);
+                      setUpgradingProvider("github");
+                      try {
+                        await upgradeDemoAccount("github");
+                        toast.success("Demo account upgraded! Your history has been preserved.");
+                        closeModal();
+                      } catch (err) {
+                        setUpgradeErr(err instanceof Error ? err.message : "Upgrade failed");
+                      } finally {
+                        setUpgradingProvider(null);
+                      }
+                    }}
+                  >
+                    {upgradingProvider === "github" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Github className="h-3.5 w-3.5" />
+                    )}
+                    <span>Upgrade with GitHub</span>
+                  </Button>
                 </div>
               </>
             )}
